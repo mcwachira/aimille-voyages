@@ -3,6 +3,13 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  experimental: { globalNotFound: true },
+  async headers() {
+    return ["/dashboard/:path*", "/auth/:path*", "/studio/:path*"].map((source) => ({
+      source,
+      headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+    }));
+  },
   async redirects() {
     return [
       {

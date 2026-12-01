@@ -6,8 +6,10 @@ import { defineQuery } from "next-sanity";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/require-admin";
-import { canonicalContentId, CONTENT_MODELS, isManagedContentKind } from "@/lib/dashboard/content/model";
+import { canonicalContentId, CONTENT_MODELS, isManagedContentKind, type ManagedContentKind } from "@/lib/dashboard/content/model";
 import { getDashboardSanityClient } from "@/lib/dashboard/content/sanity-server";
+
+import { revalidatePublishedContent } from "@/sanity/revalidate-content";
 
 export type ContentActionState = {
     error?: string;
@@ -374,16 +376,18 @@ async function readForm(kind: string, formData: FormData) {
     return { error: "This content type cannot be edited here." };
 }
 
-function revalidateContent(kind: string, options: { slug?: string; publicChanged?: boolean } = {}) {
+function getSlug(document: Record<string, unknown> | null) {
+    const slug = document?.slug;
+    return slug && typeof slug === "object" && "current" in slug && typeof slug.current === "string"
+        ? slug.current
+        : undefined;
+}
+
+function revalidateContent(kind: ManagedContentKind, publishedSlugs?: (string | undefined)[]) {
     revalidatePath("/dashboard/content");
     revalidatePath(`/dashboard/content/${kind}`);
-    if (options.publicChanged) {
-        const model = CONTENT_MODELS[kind as keyof typeof CONTENT_MODELS];
-        if (model.publicPath) {
-            revalidatePath(model.publicPath);
-            if (options.slug) revalidatePath(`${model.publicPath}/${encodeURIComponent(options.slug)}`);
-        }
-    }
+    revalidatePath(`/dashboard/content/${kind}/[id]`, "page");
+    if (publishedSlugs) revalidatePublishedContent(kind, publishedSlugs);
 }
 
 export async function saveContent(
@@ -464,21 +468,20 @@ export async function publishContent(
         const sanity = getDashboardSanityClient();
         const canonicalId = canonicalContentId(id);
         const draftId = `drafts.${canonicalId}`;
-        const draft = await sanity.fetch<Record<string, unknown> | null>(
-            CONTENT_DOCUMENT_BY_ID_QUERY,
-            { id: draftId, type: CONTENT_MODELS[kind].type },
-        );
+        const type = CONTENT_MODELS[kind].type;
+        const [draft, published] = await Promise.all([
+            sanity.fetch<Record<string, unknown> | null>(CONTENT_DOCUMENT_BY_ID_QUERY, { id: draftId, type }),
+            // Exact old-slug invalidation is best-effort. The route pattern still covers it.
+            sanity.fetch<Record<string, unknown> | null>(CONTENT_DOCUMENT_BY_ID_QUERY, { id: canonicalId, type }).catch(() => null),
+        ]);
         if (!draft) return { error: "The draft could not be found." };
-        const slug = draft.slug && typeof draft.slug === "object" && "current" in draft.slug && typeof draft.slug.current === "string"
-            ? draft.slug.current
-            : undefined;
         await sanity.action({
             actionType: "sanity.action.document.publish",
             draftId,
             publishedId: canonicalId,
             ...(typeof draft._rev === "string" ? { ifDraftRevisionId: draft._rev } : {}),
         });
-        revalidateContent(kind, { slug, publicChanged: true });
+        revalidateContent(kind, [getSlug(published), getSlug(draft)]);
         return { success: "Content published to the website." };
     } catch {
         return { error: "The content could not be published. Check references and required fields, then try again." };
@@ -506,11 +509,8 @@ export async function unpublishContent(
             { id: canonicalId, type: CONTENT_MODELS[kind].type },
         );
         if (!published) return { error: "The published content could not be found." };
-        const slug = published.slug && typeof published.slug === "object" && "current" in published.slug && typeof published.slug.current === "string"
-            ? published.slug.current
-            : undefined;
         await sanity.action({ actionType: "sanity.action.document.unpublish", draftId, publishedId: canonicalId });
-        revalidateContent(kind, { slug, publicChanged: true });
+        revalidateContent(kind, [getSlug(published)]);
         return { success: "Content unpublished from the website." };
     } catch {
         return { error: "The content could not be unpublished. Try again or check Sanity access." };
@@ -541,10 +541,6 @@ export async function deleteContent(
             sanity.fetch<Record<string, unknown> | null>(CONTENT_DOCUMENT_BY_ID_QUERY, { id: canonicalId, type: CONTENT_MODELS[kind].type }),
         ]);
         if (!draft && !published) return { error: "This content item no longer exists." };
-        const slugValue = published?.slug;
-        const slug = slugValue && typeof slugValue === "object" && "current" in slugValue && typeof slugValue.current === "string"
-            ? slugValue.current
-            : undefined;
         if (published) {
             await sanity.action({
                 actionType: "sanity.action.document.delete",
@@ -554,7 +550,7 @@ export async function deleteContent(
         } else {
             await sanity.delete(draftId);
         }
-        revalidateContent(kind, { slug, publicChanged: Boolean(published) });
+        revalidateContent(kind, published ? [getSlug(published)] : undefined);
         return { success: "The content item was deleted." };
     } catch {
         return { error: "The content could not be deleted. Check whether another document still references it." };

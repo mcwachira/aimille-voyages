@@ -4,16 +4,12 @@ import { createBrowserClient } from "@supabase/ssr";
 
 import type { Database } from "@/integrations/supabase/types";
 
-function getRequiredPublicEnv(name: "NEXT_PUBLIC_SUPABASE_URL" | "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") {
-    const value = process.env[name];
-    if (!value) throw new Error(`Missing required environment variable: ${name}`);
-    return value;
-}
-
 export function createSupabaseBrowserClient() {
-    return createBrowserClient<Database>(
-        getRequiredPublicEnv("NEXT_PUBLIC_SUPABASE_URL"),
-        getRequiredPublicEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"),
-        { cookieOptions: { secure: process.env.NODE_ENV === "production" } },
-    );
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !key) throw new Error("Browser authentication is not configured.");
+
+    return createBrowserClient<Database>(url, key, {
+        cookieOptions: { secure: process.env.NODE_ENV === "production" },
+    });
 }

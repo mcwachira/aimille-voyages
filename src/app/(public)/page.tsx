@@ -171,7 +171,7 @@ export default function HomePage() {
                     </Link>
                 </Reveal>
 
-                <Reveal delay={150} className="relative">
+                <Reveal className="relative">
                     <div className="relative aspect-[4/5] w-full md:ml-auto md:w-[85%]">
                         <Image
                             src={stay}
@@ -202,7 +202,7 @@ export default function HomePage() {
 
                     <div className="mt-16 grid gap-x-8 gap-y-16 sm:grid-cols-2 lg:grid-cols-3">
                         {SERVICES.map((s, i) => (
-                            <Reveal key={s.slug} delay={(i % 3) * 100}>
+                            <Reveal key={s.slug}>
                                 <ServiceCard s={s} index={i} />
                             </Reveal>
                         ))}
@@ -236,7 +236,7 @@ export default function HomePage() {
                         {DESTINATIONS.map((d, i) => (
                             <Reveal
                                 key={d.slug}
-                                delay={(i % 4) * 80}
+
                                 className={i === 0 ? "sm:col-span-2 lg:row-span-2" : ""}
                             >
                                 <DestinationCard d={d} tall={i === 0} />
@@ -264,7 +264,7 @@ export default function HomePage() {
                         {STEPS.map(([t, d], i) => (
                             <Reveal
                                 key={t}
-                                delay={i * 120}
+
                                 className="border-t border-gold/50 pt-8"
                             >
                                 <p className="font-serif text-6xl text-gold-readable">
@@ -369,8 +369,8 @@ export default function HomePage() {
                     </Reveal>
 
                     <div className="mt-14 grid grid-cols-2 gap-4 md:grid-cols-3">
-                        {EXPERIENCE_CATEGORIES.slice(0, 6).map((c, i) => (
-                            <Reveal key={c.slug} delay={(i % 3) * 80}>
+                        {EXPERIENCE_CATEGORIES.slice(0, 6).map((c) => (
+                            <Reveal key={c.slug}>
                                 <Link
                                     href={`/experiences?category=${encodeURIComponent(c.slug)}`}
                                     className="group relative block aspect-square overflow-hidden bg-band md:aspect-[4/5]"

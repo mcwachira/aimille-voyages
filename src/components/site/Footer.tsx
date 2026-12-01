@@ -16,7 +16,7 @@ export function Footer() {
 
                 {/* Brand */}
                 <div className="max-w-sm lg:col-span-2">
-                    <Logo light />
+                    <Logo onDarkSurface className="w-60" sizes="240px" />
 
                     <p className="eyebrow mt-6 text-gold-readable">
                         {SITE.descriptor}

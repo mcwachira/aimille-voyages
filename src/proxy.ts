@@ -1,4 +1,4 @@
-import { createServerClient } from "@supabase/ssr";
+import { createServerClient, type SetAllCookies } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import type { Database } from "@/integrations/supabase/types";
@@ -16,7 +16,15 @@ function getRequiredEnv(
 }
 
 export async function proxy(request: NextRequest) {
-    let supabaseResponse = NextResponse.next({ request });
+    const refreshCookies: Parameters<SetAllCookies>[0] = [];
+    const privateHeaders = new Headers({
+        "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
+        Expires: "0",
+        Pragma: "no-cache",
+    });
+    if (request.nextUrl.pathname.startsWith("/auth/")) {
+        privateHeaders.set("Referrer-Policy", "no-referrer");
+    }
 
     const supabase = createServerClient<Database>(
         getRequiredEnv("NEXT_PUBLIC_SUPABASE_URL"),
@@ -27,16 +35,14 @@ export async function proxy(request: NextRequest) {
                 getAll() {
                     return request.cookies.getAll();
                 },
-                setAll(cookiesToSet) {
+                setAll(cookiesToSet, headers) {
                     cookiesToSet.forEach(({ name, value }) => {
                         request.cookies.set(name, value);
                     });
-
-                    supabaseResponse = NextResponse.next({ request });
-
-                    cookiesToSet.forEach(({ name, value, options }) => {
-                        supabaseResponse.cookies.set(name, value, options);
-                    });
+                    refreshCookies.push(...cookiesToSet);
+                    for (const [name, value] of Object.entries(headers)) {
+                        privateHeaders.set(name, value);
+                    }
                 },
             },
         },
@@ -46,11 +52,13 @@ export async function proxy(request: NextRequest) {
     // remains the responsibility of protected server routes and RLS.
     await supabase.auth.getClaims();
 
-    return supabaseResponse;
+    const response = NextResponse.next({ request, headers: privateHeaders });
+    for (const { name, value, options } of refreshCookies) {
+        response.cookies.set(name, value, options);
+    }
+    return response;
 }
 
 export const config = {
-    matcher: [
-        "/((?!_next/static|_next/image|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest|.*\\.(?:avif|gif|ico|jpe?g|png|svg|webp|css|js|mjs|map|woff2?|ttf|otf|pdf)$).*)",
-    ],
+    matcher: ["/dashboard/:path*", "/auth/callback/:path*"],
 };

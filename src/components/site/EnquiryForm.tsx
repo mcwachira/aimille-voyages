@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
     Controller,
     useForm,
@@ -357,6 +357,7 @@ export function ConsentRow({
                                onBlur,
                                error,
                            }: ConsentRowProps) {
+    const errorId = useId();
     return (
         <div className="space-y-2">
             <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-muted-foreground">
@@ -366,6 +367,7 @@ export function ConsentRow({
                     onBlur={onBlur}
                     className="mt-0.5"
                     aria-invalid={!!error}
+                    aria-describedby={error ? errorId : undefined}
                 />
 
                 <span>
@@ -381,7 +383,7 @@ export function ConsentRow({
             </label>
 
             {error && (
-                <p className="text-xs text-destructive" role="alert">
+                <p id={errorId} className="text-xs text-destructive" role="alert">
                     {error}
                 </p>
             )}

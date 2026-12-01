@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local-only project documents and JVM crash diagnostics
+/.private-docs/
+/replay_pid[0-9]*.log

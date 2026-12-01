@@ -37,7 +37,7 @@ export default async function DashboardLoginPage() {
                     <div className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full border border-gold/20" aria-hidden="true" />
                     <div className="pointer-events-none absolute -right-8 -top-12 size-56 rounded-full border border-gold/15" aria-hidden="true" />
 
-                    <Logo light />
+                    <Logo onDarkSurface eager className="w-56" sizes="224px" />
 
                     <div className="relative mt-12 max-w-md lg:mt-0">
                         <span className="gold-rule" aria-hidden="true" />

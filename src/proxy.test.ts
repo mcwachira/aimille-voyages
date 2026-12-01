@@ -1,42 +1,61 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createServerClient, type SetAllCookies } from "@supabase/ssr";
 import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const supabaseMock = vi.hoisted(() => ({ createServerClient: vi.fn() }));
+import { config, proxy } from "./proxy";
 
-vi.mock("@supabase/ssr", () => supabaseMock);
+vi.mock("@supabase/ssr", () => ({ createServerClient: vi.fn() }));
 
-import { proxy } from "./proxy";
+function simulateClaims(refresh?: (setAll: SetAllCookies) => void) {
+    vi.mocked(createServerClient).mockImplementation((_, __, options) => ({
+        auth: {
+            getClaims: async () => {
+                if (options.cookies.setAll) refresh?.(options.cookies.setAll);
+            },
+        },
+    }) as never);
+}
 
-describe("Supabase session proxy", () => {
-    const getClaims = vi.fn();
-
+describe("Supabase proxy cache boundaries", () => {
     beforeEach(() => {
-        vi.clearAllMocks();
-        vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.example.test");
-        vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "publishable-test-key");
-        getClaims.mockResolvedValue({ data: { claims: null }, error: null });
-        supabaseMock.createServerClient.mockImplementation((_url, _key, options) => {
-            options.cookies.setAll([
-                {
-                    name: "sb-test-auth-token",
-                    value: "refreshed-test-session",
-                    options: { httpOnly: true, path: "/" },
-                },
-            ]);
-            return { auth: { getClaims } };
-        });
+        vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://auth.example.test");
+        vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "fixture-public-key");
     });
 
-    it("verifies session claims and propagates refreshed cookies", async () => {
-        const request = new NextRequest("http://localhost:3000/dashboard");
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("scopes session refresh to dashboard and callback routes", () => {
+        expect(config.matcher).toEqual(["/dashboard/:path*", "/auth/callback/:path*"]);
+    });
+
+    it("preserves SDK refresh headers and all cookie batches", async () => {
+        simulateClaims((setAll) => {
+            setAll([{ name: "session", value: "synthetic", options: { path: "/", secure: true } }], {
+                "Cache-Control": "private, no-store",
+                Expires: "0",
+                Pragma: "no-cache",
+            });
+            setAll([{ name: "stale-cookie", value: "", options: { path: "/", maxAge: 0 } }], {});
+        });
+        const request = new NextRequest("https://app.example.test/dashboard");
+
         const response = await proxy(request);
 
-        expect(getClaims).toHaveBeenCalledOnce();
-        expect(request.cookies.get("sb-test-auth-token")?.value).toBe(
-            "refreshed-test-session",
-        );
-        expect(response.cookies.get("sb-test-auth-token")?.value).toBe(
-            "refreshed-test-session",
-        );
+        expect(request.cookies.get("session")?.value).toBe("synthetic");
+        expect(response.cookies.get("session")).toMatchObject({ value: "synthetic", secure: true });
+        expect(response.cookies.get("stale-cookie")).toMatchObject({ value: "", maxAge: 0 });
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
+        expect(response.headers.get("expires")).toBe("0");
+        expect(response.headers.get("pragma")).toBe("no-cache");
+    });
+
+    it("makes an anonymous callback non-cacheable without writing cookies", async () => {
+        simulateClaims();
+
+        const response = await proxy(new NextRequest("https://app.example.test/auth/callback/fragment"));
+
+        expect(response.headers.get("cache-control")).toContain("no-store");
+        expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+        expect(response.cookies.getAll()).toEqual([]);
     });
 });

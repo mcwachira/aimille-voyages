@@ -6,8 +6,8 @@ describe("Supabase credential boundaries", () => {
     it("keeps the browser client limited to public environment variables", () => {
         const browserClient = readFileSync(resolve(process.cwd(), "src/integrations/supabase/browser.ts"), "utf8");
 
-        expect(browserClient).toContain("NEXT_PUBLIC_SUPABASE_URL");
-        expect(browserClient).toContain("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
+        expect(browserClient).toContain("process.env.NEXT_PUBLIC_SUPABASE_URL");
+        expect(browserClient).toContain("process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
         expect(browserClient).not.toContain("SUPABASE_SECRET_KEY");
         expect(browserClient).not.toContain("SANITY_API_WRITE_TOKEN");
     });

@@ -69,7 +69,7 @@ export default function AboutPage() {
                     </SectionHeading>
                 </Reveal>
 
-                <Reveal delay={150}>
+                <Reveal>
                     <div className="relative">
                         <div className="relative aspect-[4/5] overflow-hidden">
                             <Image
@@ -100,7 +100,7 @@ export default function AboutPage() {
                         </div>
                     </Reveal>
 
-                    <Reveal delay={150}>
+                    <Reveal>
                         <div className="border-l-2 border-gold pl-6 md:pl-8">
                             <p className="eyebrow text-gold-readable">Our Vision</p>
 
@@ -124,7 +124,7 @@ export default function AboutPage() {
 
                 <ul className="mt-12 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {VALUES.map((value, index) => (
-                        <Reveal key={value} delay={index * 60}>
+                        <Reveal key={value}>
                             <li className="group flex min-h-20 items-center justify-between gap-4 border border-gold/40 px-5 py-5 transition-all duration-300 hover:border-gold hover:bg-secondary/40 sm:px-6">
                 <span className="font-serif text-xl text-primary transition-transform duration-300 group-hover:translate-x-1 md:text-2xl">
                   {value}
