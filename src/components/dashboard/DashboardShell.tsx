@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { LogoutButton } from "@/app/dashboard/LogoutButton";
+import { Logo, LogoEmblem } from "@/components/site/Logo";
 import { cn } from "cn";
 import { getActiveDashboardHref } from "@/lib/dashboard/navigation";
 
@@ -172,9 +173,9 @@ export function DashboardShell({ children, userEmail }: { children: React.ReactN
                     <div className={cn("flex h-[4.5rem] items-center border-b border-sidebar-border px-5", collapsed && "justify-center px-2")}>
                         <Link href="/dashboard" aria-label="AIMILLE VOYAGES dashboard" className="min-w-0">
                             {collapsed ? (
-                                <span className="font-serif text-xl text-gold-readable">A</span>
+                                <LogoEmblem />
                             ) : (
-                                <span className="block truncate font-serif text-lg leading-none tracking-wide">AIMILLE <span className="text-gold-readable">VOYAGES</span></span>
+                                <Logo className="w-36" sizes="144px" />
                             )}
                             {!collapsed ? <span className="mt-1 block text-[9px] uppercase tracking-[0.24em] text-sidebar-foreground/55">Staff workspace</span> : null}
                         </Link>
@@ -198,8 +199,10 @@ export function DashboardShell({ children, userEmail }: { children: React.ReactN
                     <div className="fixed inset-0 z-50 lg:hidden">
                         <button className="absolute inset-0 bg-black/45" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
                         <aside id="dashboard-mobile-navigation" ref={mobilePanelRef} role="dialog" aria-modal="true" aria-label="Dashboard navigation" className="relative flex h-full w-[min(19rem,88vw)] flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl">
-                            <div className="flex h-[4.5rem] items-center justify-between border-b border-sidebar-border px-5">
-                                <Link href="/dashboard" onClick={() => setMobileOpen(false)} className="font-serif text-lg tracking-wide">AIMILLE <span className="text-gold-readable">VOYAGES</span></Link>
+                            <div className="flex h-[4.5rem] shrink-0 items-center justify-between border-b border-sidebar-border px-5">
+                                <Link href="/dashboard" aria-label="AIMILLE VOYAGES dashboard" onClick={() => setMobileOpen(false)}>
+                                    <Logo className="w-36" sizes="144px" />
+                                </Link>
                                 <button type="button" onClick={() => setMobileOpen(false)} aria-label="Close navigation" className="rounded-sm p-2 hover:bg-sidebar-accent"><X className="size-5" /></button>
                             </div>
                             <div className="px-3 py-6"><NavContents pathname={pathname} collapsed={false} onNavigate={() => setMobileOpen(false)} /></div>

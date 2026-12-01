@@ -29,7 +29,7 @@ export default async function ResetPasswordPage() {
                 <aside className="relative flex min-h-64 flex-col justify-between overflow-hidden bg-jungle p-8 text-ivory sm:min-h-80 sm:p-12 lg:min-h-[560px]">
                     <div className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full border border-gold/20" aria-hidden="true" />
                     <div className="pointer-events-none absolute -right-8 -top-12 size-56 rounded-full border border-gold/15" aria-hidden="true" />
-                    <Logo light />
+                    <Logo onDarkSurface eager className="w-56" sizes="224px" />
                     <div className="relative mt-12 max-w-md lg:mt-0">
                         <span className="gold-rule" aria-hidden="true" />
                         <p className="eyebrow mt-6 text-gold-readable">Team workspace</p>

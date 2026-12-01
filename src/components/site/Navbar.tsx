@@ -120,7 +120,7 @@ export function Navbar() {
                         aria-label="AIMILLE VOYAGES home"
                         className="shrink-0"
                     >
-                        <Logo light={overHero} />
+                        <NavbarLogo onDarkSurface={overHero} />
                     </Link>
 
                     {/* Desktop navigation */}
@@ -231,7 +231,7 @@ export function Navbar() {
                             aria-label="AIMILLE VOYAGES home"
                             onClick={closeMenu}
                         >
-                            <Logo light />
+                            <NavbarLogo onDarkSurface />
                         </Link>
 
                         <button
@@ -297,5 +297,16 @@ export function Navbar() {
                 </div>
             )}
         </>
+    );
+}
+
+function NavbarLogo({ onDarkSurface }: { onDarkSurface: boolean }) {
+    return (
+        <Logo
+            onDarkSurface={onDarkSurface}
+            eager
+            className="w-33 min-[360px]:w-36 min-[400px]:w-42 sm:w-44"
+            sizes="(min-width: 640px) 176px, (min-width: 400px) 168px, (min-width: 360px) 144px, 132px"
+        />
     );
 }

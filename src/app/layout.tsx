@@ -44,6 +44,9 @@ export const metadata: Metadata = {
     description:
         "Discover Kenya with AIMILLE VOYAGES. Explore bespoke holidays, luxury accommodation, private transfers, curated experiences and personalised concierge services.",
     applicationName: "AIMILLE VOYAGES",
+    icons: {
+        apple: { url: "/logo-emblem.png", sizes: "180x180", type: "image/png" },
+    },
     keywords: [
         "AIMILLE VOYAGES",
         "Kenya travel",
