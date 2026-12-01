@@ -34,3 +34,39 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+### Optional Sanity publishing webhook
+
+Dashboard publishing marks public pages and the sitemap for revalidation directly.
+To refresh the same caches after external Studio changes, configure a GROQ-powered
+webhook in **Sanity project settings → API → Webhooks** with these settings:
+
+- Dataset: the dataset configured in `NEXT_PUBLIC_SANITY_DATASET` for the target environment.
+- URL and method: `POST https://<site-host>/api/sanity/revalidate`.
+- Triggers: Create, Update and Delete. Leave draft and release-version triggers off.
+- API version: `v2025-02-19` or later where configurable.
+- Secret: the same randomly generated value as the server-only
+  `SANITY_REVALIDATE_SECRET`. No custom authentication header is required.
+
+Filter:
+
+```groq
+coalesce(after()._type, before()._type) in [
+  "destination", "experience", "experienceCategory", "travelPackage", "article", "guide"
+]
+```
+
+Projection:
+
+```groq
+{
+  "before": select(defined(before()._id) => before(){"id": _id, "type": _type, "slug": slug.current}, null),
+  "after": select(defined(after()._id) => after(){"id": _id, "type": _type, "slug": slug.current}, null)
+}
+```
+
+The endpoint verifies the Sanity signature and accepts up to 8 KiB. A missing
+secret disables this endpoint alone. Before activation, verify signed create,
+rename and delete deliveries against an isolated dataset. Then check the old and
+new URLs, related page listings and sitemap on their next visit.
+[Sanity webhook reference](https://www.sanity.io/docs/content-lake/webhooks)

@@ -22,6 +22,8 @@ type DestinationPageProps = {
     params: Promise<{ slug: string }>;
 };
 
+export const revalidate = 300;
+
 export async function generateStaticParams() {
     const destinations = (await client.fetch(
         DESTINATIONS_QUERY,

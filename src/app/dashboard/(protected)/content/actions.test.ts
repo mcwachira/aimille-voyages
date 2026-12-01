@@ -5,6 +5,7 @@ import { getDashboardSanityClient } from "@/lib/dashboard/content/sanity-server"
 import { revalidatePath } from "next/cache";
 import { deleteContent, publishContent, saveContent, unpublishContent } from "./actions";
 
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/require-admin", () => ({ requireAdmin: vi.fn() }));
 vi.mock("@/lib/dashboard/content/sanity-server", () => ({ getDashboardSanityClient: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -71,11 +72,71 @@ describe("Sanity content lifecycle actions", () => {
         expect(revalidatePath).toHaveBeenCalledWith("/packages/coast-escape");
     });
 
+    it("invalidates the old and new destination slugs, sitemap and related page families on publish", async () => {
+        const action = vi.fn().mockResolvedValue({});
+        const fetch = vi.fn()
+            .mockResolvedValueOnce({ slug: { current: "new-destination" } })
+            .mockResolvedValueOnce({ slug: { current: "old-destination" } });
+        vi.mocked(getDashboardSanityClient).mockReturnValue({ fetch, action } as never);
+
+        expect((await publishContent({}, form({ kind: "destinations", id: "drafts.destination-1" }))).success).toBeDefined();
+
+        expect(revalidatePath).toHaveBeenCalledWith("/sitemap.xml");
+        expect(revalidatePath).toHaveBeenCalledWith("/destinations/old-destination");
+        expect(revalidatePath).toHaveBeenCalledWith("/destinations/new-destination");
+        for (const path of ["/destinations", "/experiences", "/packages", "/guides"]) {
+            expect(revalidatePath).toHaveBeenCalledWith(path);
+            expect(revalidatePath).toHaveBeenCalledWith(`/(public)${path}/[slug]`, "page");
+        }
+    });
+
+    it("publishes when the previous slug lookup fails and refreshes all destination details", async () => {
+        const action = vi.fn().mockResolvedValue({});
+        const fetch = vi.fn()
+            .mockResolvedValueOnce({ slug: { current: "new-slug" } })
+            .mockRejectedValueOnce(new Error("Previous document unavailable"));
+        vi.mocked(getDashboardSanityClient).mockReturnValue({ fetch, action } as never);
+
+        expect((await publishContent({}, form({ kind: "destinations", id: "drafts.destination-1" }))).success).toBeDefined();
+        expect(action).toHaveBeenCalledOnce();
+        expect(revalidatePath).toHaveBeenCalledWith("/(public)/destinations/[slug]", "page");
+        expect(revalidatePath).toHaveBeenCalledWith("/destinations/new-slug");
+    });
+
+    it("updates website experience routes when a category is published", async () => {
+        const action = vi.fn().mockResolvedValue({});
+        const fetch = vi.fn().mockResolvedValueOnce({ slug: { current: "safari" } }).mockResolvedValueOnce(null);
+        vi.mocked(getDashboardSanityClient).mockReturnValue({ fetch, action } as never);
+
+        expect((await publishContent({}, form({ kind: "experience-categories", id: "drafts.category-1" }))).success).toBeDefined();
+
+        expect(revalidatePath).toHaveBeenCalledWith("/experiences");
+        expect(revalidatePath).toHaveBeenCalledWith("/(public)/experiences/[slug]", "page");
+        expect(revalidatePath).toHaveBeenCalledWith("/sitemap.xml");
+    });
+
     it("requires explicit deletion confirmation before invoking Sanity", async () => {
         const result = await deleteContent({}, form({ kind: "destinations", id: "serengeti" }));
 
         expect(result.error).toContain("Confirm");
         expect(getDashboardSanityClient).not.toHaveBeenCalled();
+    });
+
+    it("invalidates dependents and the sitemap when a published experience is deleted", async () => {
+        const action = vi.fn().mockResolvedValue({});
+        const fetch = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ slug: { current: "old-experience" } });
+        vi.mocked(getDashboardSanityClient).mockReturnValue({ fetch, action } as never);
+
+        expect((await deleteContent({}, form({ kind: "experiences", id: "fixture", confirmation: "DELETE" }))).success).toBeDefined();
+        expect(action).toHaveBeenCalledWith({
+            actionType: "sanity.action.document.delete",
+            publishedId: "fixture",
+            includeDrafts: [],
+        });
+        expect(revalidatePath).toHaveBeenCalledWith("/experiences/old-experience");
+        expect(revalidatePath).toHaveBeenCalledWith("/(public)/packages/[slug]", "page");
+        expect(revalidatePath).toHaveBeenCalledWith("/(public)/guides/[slug]", "page");
+        expect(revalidatePath).toHaveBeenCalledWith("/sitemap.xml");
     });
 
     it("rejects Sanity asset references that do not exist before saving", async () => {

@@ -9,6 +9,8 @@ import { client } from "@/sanity/lib/client";
 import { DESTINATIONS_QUERY } from "@/sanity/queries";
 import type { SanityDestination } from "@/sanity/types";
 
+export const revalidate = 300;
+
 export const metadata: Metadata = {
     title: "Kenya Destinations | Safari & Beach | AIMILLE VOYAGES",
     description:

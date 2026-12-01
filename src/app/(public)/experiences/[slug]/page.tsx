@@ -19,6 +19,8 @@ type ExperiencePageProps = {
     params: Promise<{ slug: string }>;
 };
 
+export const revalidate = 300;
+
 export async function generateStaticParams() {
     const experiences = (await client.fetch(
         EXPERIENCES_QUERY,
