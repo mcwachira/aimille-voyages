@@ -70,3 +70,18 @@ secret disables this endpoint alone. Before activation, verify signed create,
 rename and delete deliveries against an isolated dataset. Then check the old and
 new URLs, related page listings and sitemap on their next visit.
 [Sanity webhook reference](https://www.sanity.io/docs/content-lake/webhooks)
+
+### Dependency security notes
+
+The workspace overrides keep `cross-spawn` within its parent ranges.
+`adm-zip` exceeds Sanity runtime CLI's declared range, and the Vercel framework
+detector pins an older `js-yaml` version. Basic archive and YAML compatibility
+checks cover the installed override versions. Blueprint packaging and hosted
+Studio editing remain staging checks.
+
+The remaining moderate advisories affect Sanity CLI's transitive `uuid` buffer
+handling and the `minimatch` glob matcher used by Sanity CLI, shadcn and lint
+tooling. The public request paths do not directly call these affected operations.
+Review upstream releases before changing the scoped overrides.
+[UUID advisory](https://github.com/advisories/GHSA-w5hq-g745-h8pq)
+[Minimatch advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249)
