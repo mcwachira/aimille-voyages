@@ -1,7 +1,9 @@
 import "server-only";
 
 import { defineQuery } from "next-sanity";
+import { cache } from "react";
 
+import { requireAdmin } from "@/lib/auth/require-admin";
 import { client } from "@/sanity/lib/client";
 
 import { getDashboardSanityClient, hasDashboardSanityWriteAccess } from "./sanity-server";
@@ -22,7 +24,7 @@ const CONTENT_LIST_QUERY = defineQuery(`
 `);
 
 const CONTENT_BY_ID_QUERY = defineQuery(`
-    *[_type == $type && (_id == $id || _id == $draftId)][0] {
+    *[_type == $type && (_id == $id || _id == $draftId)] | order(_id == $draftId desc)[0] {
         ...,
         "slugValue": slug.current,
         "categoryId": category._ref,
@@ -55,13 +57,21 @@ const EXPERIENCE_REFERENCES_QUERY = defineQuery(`
     *[_type == "experience" && !(_id in path("drafts.**"))] | order(title asc){_id, "name": title}
 `);
 
-export async function getContentDocuments(kind: ManagedContentKind): Promise<ContentDocument[]> {
-    const contentClient = hasDashboardSanityWriteAccess()
+const authorizeContentRead = cache(requireAdmin);
+const privateFetch = { cache: "no-store" } as const;
+
+async function getAuthorizedContentClient() {
+    await authorizeContentRead();
+    return hasDashboardSanityWriteAccess()
         ? getDashboardSanityClient()
         : client;
+}
+
+export async function getContentDocuments(kind: ManagedContentKind): Promise<ContentDocument[]> {
+    const contentClient = await getAuthorizedContentClient();
     const documents = await contentClient.fetch<ContentDocument[]>(CONTENT_LIST_QUERY, {
         type: CONTENT_MODELS[kind].type,
-    });
+    }, privateFetch);
     const grouped = new Map<string, ContentDocument>();
 
     for (const document of documents) {
@@ -87,9 +97,7 @@ export async function getContentDocument(
 ): Promise<ContentDocument | null> {
     if (!/^(?:drafts\.)?[A-Za-z0-9_-]{1,128}$/.test(requestedId)) return null;
 
-    const contentClient = hasDashboardSanityWriteAccess()
-        ? getDashboardSanityClient()
-        : client;
+    const contentClient = await getAuthorizedContentClient();
     return contentClient.fetch<ContentDocument | null>(
         CONTENT_BY_ID_QUERY,
         {
@@ -99,24 +107,21 @@ export async function getContentDocument(
                 ? requestedId
                 : `drafts.${requestedId}`,
         },
+        privateFetch,
     );
 }
 
 export async function getContentAssets(): Promise<ContentAsset[]> {
-    const contentClient = hasDashboardSanityWriteAccess()
-        ? getDashboardSanityClient()
-        : client;
-    return contentClient.fetch<ContentAsset[]>(CONTENT_ASSETS_QUERY);
+    const contentClient = await getAuthorizedContentClient();
+    return contentClient.fetch<ContentAsset[]>(CONTENT_ASSETS_QUERY, {}, privateFetch);
 }
 
 export async function getContentReferences() {
-    const contentClient = hasDashboardSanityWriteAccess()
-        ? getDashboardSanityClient()
-        : client;
+    const contentClient = await getAuthorizedContentClient();
     const [destinations, categories, experiences] = await Promise.all([
-        contentClient.fetch<Array<{ _id: string; name: string }>>(DESTINATION_REFERENCES_QUERY),
-        contentClient.fetch<Array<{ _id: string; name: string }>>(EXPERIENCE_CATEGORY_REFERENCES_QUERY),
-        contentClient.fetch<Array<{ _id: string; name: string }>>(EXPERIENCE_REFERENCES_QUERY),
+        contentClient.fetch<Array<{ _id: string; name: string }>>(DESTINATION_REFERENCES_QUERY, {}, privateFetch),
+        contentClient.fetch<Array<{ _id: string; name: string }>>(EXPERIENCE_CATEGORY_REFERENCES_QUERY, {}, privateFetch),
+        contentClient.fetch<Array<{ _id: string; name: string }>>(EXPERIENCE_REFERENCES_QUERY, {}, privateFetch),
     ]);
     return { destinations, categories, experiences };
 }
