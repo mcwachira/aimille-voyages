@@ -52,10 +52,10 @@ export default async function DestinationsPage() {
                     <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                         {destinations
                             .filter((destination) => destination.country === country)
-                            .map((destination, index) => (
+                            .map((destination) => (
                                 <Reveal
                                     key={destination._id}
-                                    delay={(index % 3) * 80}
+
                                 >
                                     <DestinationCard d={destination} />
                                 </Reveal>

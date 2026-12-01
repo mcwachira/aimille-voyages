@@ -1,8 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +13,7 @@ import { submitEnquiry } from "@/app/actions/submit-enquiry";
 import { DESTINATIONS } from "@/content/destinations";
 import { SUPPLIER_NOTE } from "@/content/site";
 import { track } from "@/lib/analytics";
+import { enquirySchema } from "@/lib/enquiry.schema";
 import { cn } from "@/lib/utils";
 
 import { ConsentRow, fieldClass } from "./EnquiryForm";
@@ -120,6 +120,18 @@ export function TripPlanner() {
     const [done, setDone] = useState(false);
     const [serverError, setServerError] = useState<string | null>(null);
 
+    const errorSummary = useRef<HTMLDivElement>(null);
+    const focusErrors = useRef(false);
+    const errorsTitleId = useId();
+    const errorsListId = useId();
+    const serviceErrorId = useId();
+
+    useEffect(() => {
+        if (!focusErrors.current) return;
+        focusErrors.current = false;
+        errorSummary.current?.focus();
+    }, [errors]);
+
     const today = getLocalDate();
 
     const up = <K extends keyof PlannerState>(
@@ -145,12 +157,16 @@ export function TripPlanner() {
         const validationErrors: Record<string, string> = {};
 
         if (currentStep === 0) {
-            if (!s.name.trim()) {
+            if (!enquirySchema.shape.client_name.safeParse(s.name).success) {
                 validationErrors.name = "Please enter your full name";
             }
 
-            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email.trim())) {
+            if (!enquirySchema.shape.email.safeParse(s.email).success) {
                 validationErrors.email = "Please enter a valid email address";
+            }
+
+            if (!enquirySchema.shape.phone.safeParse(s.phone).success) {
+                validationErrors.phone = "Please enter a valid phone or WhatsApp number";
             }
         }
 
@@ -165,7 +181,8 @@ export function TripPlanner() {
             if (
                 !s.adults.trim() ||
                 !Number.isInteger(adults) ||
-                adults < 0
+                adults < 1 ||
+                adults > 1000
             ) {
                 validationErrors.adults = "Please enter a valid number of adults";
             }
@@ -173,7 +190,8 @@ export function TripPlanner() {
             if (
                 !s.children.trim() ||
                 !Number.isInteger(children) ||
-                children < 0
+                children < 0 ||
+                children > 1000
             ) {
                 validationErrors.children = "Please enter a valid number of children";
             }
@@ -195,37 +213,20 @@ export function TripPlanner() {
             }
         }
 
-        setErrors((previous) => {
-            const updated = { ...previous };
+        return validationErrors;
+    }
 
-            Object.keys(updated).forEach((key) => {
-                if (
-                    currentStep === 0 &&
-                    ["name", "email"].includes(key)
-                ) {
-                    delete updated[key];
-                }
-
-                if (currentStep === 1 && key === "services") {
-                    delete updated[key];
-                }
-
-                if (
-                    currentStep === 2 &&
-                    ["arrival", "departure", "adults", "children"].includes(key)
-                ) {
-                    delete updated[key];
-                }
-            });
-
-            return { ...updated, ...validationErrors };
-        });
-
-        return Object.keys(validationErrors).length === 0;
+    function showErrors(validationErrors: Record<string, string>) {
+        focusErrors.current = true;
+        setErrors(validationErrors);
     }
 
     function next() {
-        if (validate(step)) {
+        const validationErrors = validate(step);
+        if (Object.keys(validationErrors).length) {
+            showErrors(validationErrors);
+        } else {
+            setErrors({});
             setStep((current) => Math.min(current + 1, 4));
         }
     }
@@ -244,17 +245,16 @@ export function TripPlanner() {
         if (sending) return;
 
         for (let index = 0; index < 4; index++) {
-            if (!validate(index)) {
+            const validationErrors = validate(index);
+            if (Object.keys(validationErrors).length) {
                 setStep(index);
+                showErrors(validationErrors);
                 return;
             }
         }
 
         if (!consent) {
-            setErrors((previous) => ({
-                ...previous,
-                consent: "Please accept the privacy notice",
-            }));
+            showErrors({ consent: "Please accept the privacy notice" });
 
             return;
         }
@@ -330,7 +330,8 @@ export function TripPlanner() {
                                 index < step ? "cursor-pointer" : "cursor-default",
                             )}
                             aria-current={index === step ? "step" : undefined}
-                            aria-label={`Step ${index + 1}: ${title}`}
+                            aria-label={`0${index + 1} · ${title}`}
+                            disabled={index >= step || sending}
                         >
               <span
                   className={cn(
@@ -357,6 +358,22 @@ export function TripPlanner() {
             <p className="eyebrow mb-2 text-gold-readable md:hidden">
                 Step {step + 1} of 5 · {STEPS[step]}
             </p>
+
+            {Object.keys(errors).length > 0 && (
+                <div
+                    ref={errorSummary}
+                    tabIndex={-1}
+                    role="region"
+                    aria-labelledby={errorsTitleId}
+                    aria-describedby={errorsListId}
+                    className="mb-6 scroll-mt-24 border border-destructive/40 p-4 text-sm text-destructive"
+                >
+                    <p id={errorsTitleId} className="font-semibold">Check these details before continuing.</p>
+                    <ul id={errorsListId} className="mt-2 list-disc space-y-1 pl-5">
+                        {Object.values(errors).map((error) => <li key={error}>{error}</li>)}
+                    </ul>
+                </div>
+            )}
 
             <div
                 key={step}
@@ -394,7 +411,7 @@ export function TripPlanner() {
                             />
                         </F>
 
-                        <F label="WhatsApp or phone number">
+                        <F label="WhatsApp or phone number" error={errors.phone}>
                             <Input
                                 type="tel"
                                 className={fieldClass}
@@ -416,7 +433,12 @@ export function TripPlanner() {
                             Choose as many as you like.
                         </p>
 
-                        <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                        <div
+                            role="group"
+                            aria-label="Trip services"
+                            aria-describedby={errors.services ? serviceErrorId : undefined}
+                            className="mt-8 grid gap-3 sm:grid-cols-2"
+                        >
                             {PLANNING.map((option) => {
                                 const selected = s.services.includes(option);
 
@@ -439,6 +461,7 @@ export function TripPlanner() {
                                                 : "border-border bg-card/60 hover:border-gold",
                                         )}
                                         aria-pressed={selected}
+                                        aria-describedby={errors.services ? serviceErrorId : undefined}
                                     >
                                         {option}
 
@@ -451,7 +474,7 @@ export function TripPlanner() {
                         </div>
 
                         {errors.services && (
-                            <p className="mt-3 text-sm text-destructive">
+                            <p id={serviceErrorId} className="mt-3 text-sm text-destructive">
                                 {errors.services}
                             </p>
                         )}
@@ -537,7 +560,8 @@ export function TripPlanner() {
                         <F label="Adults" error={errors.adults}>
                             <Input
                                 type="number"
-                                min={0}
+                                min={1}
+                                max={1000}
                                 step={1}
                                 className={fieldClass}
                                 value={s.adults}
@@ -549,6 +573,7 @@ export function TripPlanner() {
                             <Input
                                 type="number"
                                 min={0}
+                                max={1000}
                                 step={1}
                                 className={fieldClass}
                                 value={s.children}
@@ -775,17 +800,24 @@ function F({
     full?: boolean;
     children: ReactNode;
 }) {
+    const errorId = useId();
+    const control = error && isValidElement<{
+        "aria-invalid"?: boolean;
+        "aria-describedby"?: string;
+    }>(children)
+        ? cloneElement(children, { "aria-invalid": true, "aria-describedby": errorId })
+        : children;
     return (
         <div className={full ? "md:col-span-2" : ""}>
             <label className="block">
                 <span className="eyebrow mb-2 block text-primary/80">
                     {label} {req && <span className="text-gold-readable">*</span>}
                 </span>
-                {children}
+                {control}
             </label>
 
             {error && (
-                <p className="mt-1.5 text-xs text-destructive" role="alert">
+                <p id={errorId} className="mt-1.5 text-xs text-destructive">
                     {error}
                 </p>
             )}

@@ -92,10 +92,10 @@ export default async function ExperiencesPage({
                 </div>
 
                 <div className="mt-12 grid gap-x-6 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
-                    {list.map((experience, index) => (
+                    {list.map((experience) => (
                         <Reveal
                             key={experience._id}
-                            delay={(index % 3) * 80}
+
                         >
                             <Link
                                 href={`/experiences/${experience.slug}`}
