@@ -6,10 +6,12 @@ import { usePathname } from "next/navigation";
 export function PublicSiteChrome({
     header,
     footer,
+    analytics,
     children,
 }: {
     header: ReactNode;
     footer: ReactNode;
+    analytics?: ReactNode;
     children: ReactNode;
 }) {
     const pathname = usePathname();
@@ -17,6 +19,7 @@ export function PublicSiteChrome({
         pathname === "/dashboard" || pathname?.startsWith("/dashboard/");
     const isAuthCallbackRoute = pathname === "/auth/callback/fragment";
     const hidePublicChrome = isDashboardRoute || isAuthCallbackRoute;
+    const isStudioRoute = pathname === "/studio" || pathname?.startsWith("/studio/");
 
     return (
         <>
@@ -25,6 +28,7 @@ export function PublicSiteChrome({
                 {children}
             </main>
             {!hidePublicChrome && footer}
+            {!hidePublicChrome && !isStudioRoute && analytics}
         </>
     );
 }

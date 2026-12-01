@@ -5,15 +5,10 @@ import {
     DM_Sans,
     JetBrains_Mono,
 } from "next/font/google";
-import Script from "next/script";
 
 import "./globals.css";
 import { cn } from "@/lib/utils";
-import { GA_ID } from "@/lib/analytics";
-import { Navbar } from "@/components/site/Navbar";
-import { PublicSiteChrome } from "@/components/site/PublicSiteChrome";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
-import { Footer } from "@/components/site/Footer";
 import { getPublicSiteOrigin } from "@/lib/site-origin";
 
 const dmSans = DM_Sans({
@@ -85,7 +80,7 @@ export const viewport: Viewport = {
     themeColor: "#17251F",
 };
 
-export default function RootLayout({
+export function SiteDocument({
                                        children,
                                    }: Readonly<{
     children: React.ReactNode;
@@ -109,30 +104,7 @@ export default function RootLayout({
         >
             Skip to main content
         </a>
-        <ThemeProvider>
-            <PublicSiteChrome header={<Navbar />} footer={<Footer />}>
-                {children}
-            </PublicSiteChrome>
-        </ThemeProvider>
-
-        {GA_ID && (
-            <>
-                <Script
-                    src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
-                    strategy="afterInteractive"
-                />
-
-                <Script id="google-analytics" strategy="afterInteractive">
-                    {`
-                window.dataLayer = window.dataLayer || [];
-                function gtag(){window.dataLayer.push(arguments);}
-                window.gtag = gtag;
-                gtag('js', new Date());
-                gtag('config', '${GA_ID}');
-              `}
-                </Script>
-            </>
-        )}
+        <ThemeProvider>{children}</ThemeProvider>
         </body>
         </html>
     );
